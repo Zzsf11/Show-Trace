@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -44,14 +44,14 @@
 </style>
 </head>
 <body>
-<header><div><h1>Show Trace</h1><small>离线轨迹查看器 · <span id="run-count"></span></small></div></header>
+<header><div><h1>Show Trace</h1><small>Offline trajectory viewer · <span id="run-count"></span></small></div></header>
 <main>
   <div class="top">
-    <label>运行<select id="run"></select></label>
-    <label>对比运行<select id="compare"><option value="">选择运行</option></select></label>
+    <label>Run<select id="run"></select></label>
+    <label>Compare run<select id="compare"><option value="">Select a run</option></select></label>
   </div>
-  <nav id="views" aria-label="视图"></nav>
-  <label class="filter" id="filter-box">搜索当前视图<input id="filter" type="search" placeholder="工具名、状态、原始内容"></label>
+  <nav id="views" aria-label="Views"></nav>
+  <label class="filter" id="filter-box">Search current view<input id="filter" type="search" placeholder="Tool name, status, or raw content"></label>
   <div id="content"></div>
 </main>
 <script type="application/json" id="trace-data">__TRACE_PAYLOAD__</script>
@@ -65,13 +65,13 @@ const views = document.querySelector("#views");
 const content = document.querySelector("#content");
 const filter = document.querySelector("#filter");
 const viewNames = {
-  steps: "执行步骤", findings: "规则发现", events: "原始事件",
-  sections: "导出与修复", audit: "质检与状态", overview: "全部运行",
+  steps: "Execution Steps", findings: "Findings", events: "Raw Events",
+  sections: "Export and Repair", audit: "Quality and State", overview: "All Runs",
 };
 const findingNames = {
-  tool_error: "工具错误",
-  tool_warning: "工具返回警告",
-  masked_audio_fallback: "顶层成功，但音轨回退",
+  tool_error: "Tool error",
+  tool_warning: "Tool warning",
+  masked_audio_fallback: "Audio fallback reported as success",
 };
 let activeView = "steps";
 
@@ -107,17 +107,17 @@ function field(parent, title, value) {
 
 function toolDetails(parent, call) {
   const group = element("section", null, "call");
-  group.append(element("strong", call.tool || "未记录工具名"));
+  group.append(element("strong", call.tool || "Tool name unavailable"));
   if (call.status) group.append(element("small", " · " + call.status));
   if (call.summary) group.append(element("p", call.summary));
-  field(group, "调用参数", call.arguments);
-  field(group, "工具返回", call.output);
-  field(group, "观测或返回事件", call.result);
+  field(group, "Arguments", call.arguments);
+  field(group, "Tool output", call.output);
+  field(group, "Observation or result event", call.result);
   if (Object.hasOwn(tools, call.tool)) {
     const guide = tools[call.tool];
-    group.append(detail("工具实现说明", body => {
+    group.append(detail("Tool implementation", body => {
       if (guide.purpose) body.append(element("p", guide.purpose));
-      field(body, "实现记录与源码引用", guide);
+      field(body, "Implementation notes and source references", guide);
     }));
   }
   parent.append(group);
@@ -126,19 +126,24 @@ function toolDetails(parent, call) {
 function stepDetail(step, evidenceCount) {
   const status = step.calls.map(call => call.status).filter(Boolean).join(", ");
   const names = step.calls.map(call => call.tool).filter(Boolean).join(", ");
-  const heading = ["步骤 " + step.step, step.label, names, status].filter(Boolean).join(" · ");
+  const heading = ["Step " + step.step, step.label, names, status].filter(Boolean).join(" · ");
   const item = detail(heading, body => {
-    if (step.timestamp) body.append(element("p", step.timestamp, "muted"));
-    if (step.note) body.append(element("p", "离线标注 · " + step.note, "note"));
+    if (step.span_id) {
+      field(body, "Span timing and parent", {
+        span_id: step.span_id, parent_span_id: step.parent_span_id,
+        start_time_unix_nano: step.timestamp, end_time_unix_nano: step.end_timestamp,
+      });
+    } else if (step.timestamp) body.append(element("p", step.timestamp, "muted"));
+    if (step.note) body.append(element("p", "Review note · " + step.note, "note"));
     if (typeof step.message === "string" && step.message) body.append(element("p", step.message));
-    else field(body, "消息内容", step.message);
+    else field(body, "Message content", step.message);
     step.calls.forEach(call => toolDetails(body, call));
-    field(body, "记录的模型输出", step.policy);
-    field(body, "指标", step.metrics);
-    field(body, "控制台记录", step.console);
-    field(body, "原始步骤", step.raw);
+    field(body, "Recorded model output", step.policy);
+    field(body, "Metrics", step.metrics);
+    field(body, "Console log", step.console);
+    field(body, "Raw step", step.raw);
   }, "record");
-  if (evidenceCount) item.querySelector("summary").append(element("span", " · " + evidenceCount + " 条发现", "flag"));
+  if (evidenceCount) item.querySelector("summary").append(element("span", " · " + evidenceCount + (evidenceCount === 1 ? " finding" : " findings"), "flag"));
   return item;
 }
 
@@ -164,7 +169,7 @@ function displayRun(index, query) {
   const run = runs[index];
   const panel = element("section", null, "run");
   panel.append(element("h2", run.title));
-  const meta = [run.id, run.format, run.model, run.status, run.task_id && "任务 " + run.task_id, run.source];
+  const meta = [run.id, run.format, run.model, run.status, run.task_id && "Task " + run.task_id, run.source];
   panel.append(element("p", [...new Set(meta.filter(Boolean))].join(" · "), "metadata muted"));
   const body = element("div");
   if (activeView === "steps") {
@@ -183,7 +188,7 @@ function displayRun(index, query) {
       const title = findingNames[finding.rule] || finding.rule;
       if (!matches([title, finding], query)) continue;
       const row = element("div", null, "finding");
-      const button = element("button", title + " · 步骤 " + finding.step + " · 调用 " + finding.call_index, "link-button");
+      const button = element("button", title + " · Step " + finding.step + " · Call " + finding.call_index, "link-button");
       button.addEventListener("click", () => evidence(index, finding.step_index));
       row.append(button, element("small", [finding.tool, ...finding.fields].filter(Boolean).join(" · ")));
       body.append(row);
@@ -191,14 +196,14 @@ function displayRun(index, query) {
   } else if (activeView === "events") {
     run.events.forEach((event, offset) => {
       if (!matches(event, query)) return;
-      const title = [offset + 1, event.type, event.step && "步骤 " + event.step, event.timestamp].filter(Boolean).join(" · ");
+      const title = [offset + 1, event.type, event.step && "Step " + event.step, event.timestamp].filter(Boolean).join(" · ");
       body.append(detail(title, section => section.append(element("pre", printable(event))), "record"));
     });
     if (matches(run.raw, query)) {
-      body.append(detail("完整输入 JSON", section => section.append(element("pre", printable(run.raw))), "record"));
+      body.append(detail("Full input JSON", section => section.append(element("pre", printable(run.raw))), "record"));
     }
     if (run.agent_records && matches(run.agent_records, query)) {
-      body.append(detail("配套工具日志", section => section.append(element("pre", printable(run.agent_records))), "record"));
+      body.append(detail("Tool log sidecar", section => section.append(element("pre", printable(run.agent_records))), "record"));
     }
   } else {
     for (const item of run[activeView]) {
@@ -206,7 +211,7 @@ function displayRun(index, query) {
       body.append(detail(item.title, section => section.append(element("pre", printable(item.data))), "record"));
     }
   }
-  if (!body.childElementCount) body.append(element("p", "此视图没有匹配记录。", "muted"));
+  if (!body.childElementCount) body.append(element("p", "No matching records.", "muted"));
   panel.append(body);
   return panel;
 }
@@ -215,7 +220,7 @@ function overview(query) {
   const wrap = element("div", null, "table-wrap");
   const table = element("table");
   const head = table.createTHead().insertRow();
-  for (const label of ["运行", "任务", "模型", "状态", "步骤", "调用", "规则发现"]) {
+  for (const label of ["Run", "Task", "Model", "Status", "Steps", "Calls", "Findings"]) {
     head.append(element("th", label));
   }
   const tbody = table.createTBody();
@@ -253,7 +258,7 @@ function render() {
   content.replaceChildren(columns);
 }
 
-document.querySelector("#run-count").textContent = runs.length + " 条运行";
+document.querySelector("#run-count").textContent = runs.length + (runs.length === 1 ? " run" : " runs");
 runs.forEach((run, index) => {
   const name = run.title + " · " + run.source;
   selectRun.append(new Option(name, index));

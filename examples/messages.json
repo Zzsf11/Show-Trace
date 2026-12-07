@@ -1,0 +1,32 @@
+{
+  "runs": [
+    {
+      "id": "search-first",
+      "task_id": "lookup-opening-hours",
+      "messages": [
+        {"role": "user", "content": "When does the library open?"},
+        {"role": "assistant", "tool_calls": [
+          {"id": "search-1", "type": "function", "function": {"name": "search", "arguments": "{\"query\":\"library opening hours\"}"}}
+        ]},
+        {"role": "tool", "tool_call_id": "search-1", "content": "{\"status\":\"error\",\"message\":\"request timed out\"}"},
+        {"role": "assistant", "tool_calls": [
+          {"id": "lookup-1", "type": "function", "function": {"name": "lookup", "arguments": "{\"place\":\"library\"}"}}
+        ]},
+        {"role": "tool", "tool_call_id": "lookup-1", "content": "{\"opens_at\":\"09:00\"}"},
+        {"role": "assistant", "content": "The library opens at 9:00 a.m."}
+      ]
+    },
+    {
+      "id": "direct-lookup",
+      "task_id": "lookup-opening-hours",
+      "messages": [
+        {"role": "user", "content": "When does the library open?"},
+        {"role": "assistant", "tool_calls": [
+          {"id": "lookup-1", "type": "function", "function": {"name": "lookup", "arguments": "{\"place\":\"library\"}"}}
+        ]},
+        {"role": "tool", "tool_call_id": "lookup-1", "content": "{\"opens_at\":\"09:00\"}"},
+        {"role": "assistant", "content": "The library opens at 9:00 a.m."}
+      ]
+    }
+  ]
+}

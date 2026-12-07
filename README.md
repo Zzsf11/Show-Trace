@@ -1,52 +1,72 @@
 # Show Trace
 
-把已经保存的 agent trajectory 转成可以直接用浏览器打开的交互式 HTML。项目来自 WeVisCut 评测中的轨迹复核方法，保留分层阅读、证据跳转和跨运行对比。运行需要 Python 3.10+，生成的报告可离线打开。
+Show Trace turns saved agent trajectories into interactive HTML reports. Compare runs side by side, inspect tool inputs and outputs, and jump from a scanner finding to the recorded evidence. It runs locally with Python 3.10 or later and has no runtime dependencies.
 
-## 安装与试用
+## Quick start
 
-下载仓库 [packages/](https://github.com/Zzsf11/Show-Trace/tree/main/packages) 中的 wheel，或 clone 后从源码安装。
-
-```sh
-python -m pip install ./packages/show_trace-0.1.0-py3-none-any.whl
-# 或在仓库根目录安装源码
-python -m pip install .
-```
+Download the [wheel](packages/show_trace-0.2.0-py3-none-any.whl) or install from the repository root with `python -m pip install .`.
 
 ```sh
-show-trace render examples/demo.jsonl --tool-guide examples/tool-guide.json -o demo.html
-show-trace scan examples/demo.jsonl -o findings.json
+python -m pip install ./packages/show_trace-0.2.0-py3-none-any.whl
+show-trace render examples/messages.json -o report.html
+show-trace scan examples/messages.json -o findings.json
 ```
 
-打开 `demo.html`，在右侧选择第二条运行即可并排查看。进入「规则发现」并点击某个发现，可跳到对应运行的执行步骤。报告内含所选输入的原始记录，分享报告也会分享这些记录。
+Open `report.html` in a browser and choose a second run under **Compare run**. Under **Findings**, click a result to open its execution step. **Raw Events** includes the complete input for that run. The HTML embeds the selected trace data, so recipients of the report can inspect it offline.
 
-## 输入格式
+## Supported inputs
 
-| 输入 | 支持的记录 |
+| Input | Fields interpreted by Show Trace |
 | --- | --- |
-| WeVisCut 完整 JSON | `run`、`steps`、`events`，以及保存的质检、修复、导出和最终状态字段 |
-| WeVisCut `events.jsonl` | 按调用 ID 或原步骤与工具名匹配调用和返回，可用 `--agent-trace` 补充完整工具输出 |
-| WeVisCut `agent_trace.jsonl` | 按日志顺序展示有步骤编号的工具执行记录 |
-| ATIF JSON | 读取 `steps`、工具调用和观测，内嵌子轨迹可单独选择，相对文件引用作为数据展示 |
-| 批量 JSON / JSONL | 文件包含多个上述轨迹对象，或通过多个路径传入。目录模式递归读取 JSON/JSONL/NDJSON，建议指向仅存放轨迹的目录 |
+| Chat message transcripts | Message lists or objects with `messages` or `history`. Supports OpenAI-style messages, Anthropic-style content blocks, Claude Code JSONL, serialized LangChain messages, and Inspect AI JSON exports with messages in `samples`. Tool results use the recorded call IDs. |
+| OpenAI Responses | Saved output item arrays and objects with an `output` array. Function and custom tool outputs are paired by `call_id`. |
+| Codex | `codex exec --json` item events and saved session JSONL with `response_item` records. |
+| ATIF | Steps, messages, calls, observations, and embedded subagent trajectories. External references remain visible in the raw data. |
+| OpenTelemetry | OTLP JSON with `resourceSpans`. Spans are grouped by trace ID, with IDs, parent IDs, and timestamps visible. GenAI and OpenInference tool attributes are recognized. |
+| Workflow exports | Objects with `steps` or `events`, plain tool-event JSONL, and saved WeVisCut bundles or tool logs. |
+| Custom JSON/JSONL | Map your fields using `--field-map`. Unrecognized JSON is available in the raw viewer with the format reported as `Raw JSON`. |
+
+Pass several files, a directory of traces, a file with one trajectory per JSONL line, or a JSON object with a `runs` or `trajectories` array. Directory inputs recurse into subdirectories and read JSON, JSONL, and NDJSON files.
 
 ```sh
 show-trace render run-a.json run-b.atif.json -o compare.html
-show-trace render events.jsonl --agent-trace agent_trace.jsonl -o run.html
-show-trace scan ./trajectories
+show-trace render events.jsonl --agent-trace agent_trace.jsonl -o weviscut.html
+show-trace scan ./trajectories -o findings.json
 ```
 
-`--tool-guide` 接受包含 `tools` 对象的 JSON。以调用中的工具名作为键，可以附上用途、参数和源码摘录。附带的样例及工具说明均为合成数据。
+## Map a custom format
 
-## 如何分析
+For a trace such as `{"execution":{"actions":[{"name":"search","args":{},"result":{"status":"error"}}]}}`, save this map as `mapping.json`.
 
-1. 先在「全部运行」筛选同任务的样本，再选择两条运行一起查看。查看器按原始步骤顺序展示，由读者判断两个运行中对应的任务阶段。
-2. 在「执行步骤」按需展开工具参数、原始返回、已记录的模型输出和离线标注。「原始事件」显示保存的事件及完整输入，「导出与修复」和「质检与状态」保留后处理记录。
-3. 用 `scan` 批量检测显式工具错误、`completed_with_warnings` 以及顶层 `success` 下的配音回退。每条结果带原始步骤号、报告内的步骤及调用序号和证据字段。
-4. 回到证据判断错误是否恢复、是否影响最终产物。同一问题可能触发多条规则发现，运行的 `status` 仍取自输入记录。
+```json
+{
+  "records": "execution.actions",
+  "mode": "steps",
+  "fields": {
+    "tool": "name",
+    "arguments": "args",
+    "output": "result"
+  }
+}
+```
 
-HTML 会把所有选中的输入嵌入同一个文件。对大型数据集可以先用 `scan` 缩小范围，再生成所选运行的报告。时间、指标和模型输出以日志实际保存的内容为准。
+```sh
+show-trace render custom.json --field-map mapping.json -o report.html
+```
 
-## 构建 wheel
+Omit `records` when the input itself is an array or a JSONL sequence. Map fields using dot-separated paths relative to each record. Use `steps` for complete actions, `events` for records whose mapped `type` is `tool_call` or `tool_result`, and `messages` for records with a mapped `role` and `content`. Separate call and result events should share a `call_id` or `tool_call_id`.
+
+## Review and scan runs
+
+1. Use **All Runs** to find runs for the same task. The comparison displays each run in its recorded order, so align the steps by task milestone as you review them.
+2. Expand records under **Execution Steps** to inspect arguments, tool output, messages, and review notes. **Export and Repair** and **Quality and State** display additional records when the input includes them.
+3. Use `scan` to find explicit errors and warnings in tool calls. It also recognizes the WeVisCut case where a successful response contains fallback audio. Each finding includes a step ID, its position in the report, a call index, and the fields that triggered the rule. Use the evidence and final output to judge whether a problem was recovered or affected the task outcome.
+
+To display tool documentation beside each call, pass `--tool-guide` with a JSON file containing a `tools` object keyed by tool name. See the [sample tool guide](examples/tool-guide.json).
+
+The report displays the evidence captured by the source. The same generic rules may yield different coverage across formats with different fields. Raw JSON can be browsed but needs a mapping to derive tool calls and per-call findings. For large datasets, scan the full batch first and render the runs you want to inspect.
+
+## Build
 
 ```sh
 python -m pip wheel --no-deps . -w dist

@@ -1,10 +1,10 @@
 {
   "tools": {
     "synthesize_audio": {
-      "purpose": "为分镜生成配音，并在结果里记录实际后端。",
+      "purpose": "Generate narration for each shot and record which backend produced it.",
       "inputs": ["voice"],
       "outputs": ["status", "audio"],
-      "notes": ["合成样例。检查 audio 下每个分镜的状态，区分占位音轨和已生成的配音。"]
+      "notes": ["For each shot under audio, check its status to distinguish placeholder audio from generated narration."]
     }
   }
 }

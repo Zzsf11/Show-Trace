@@ -14,6 +14,7 @@ def scan_summary(runs):
         {
             "id": run["id"],
             "source": run["source"],
+            "format": run["format"],
             "task_id": run["task_id"],
             "status": run["status"],
             "model": run["model"],
@@ -43,12 +44,13 @@ def main(argv=None):
         sub = commands.add_parser(name, help=help_text)
         sub.add_argument("inputs", nargs="+", type=Path, metavar="TRACE")
         sub.add_argument("--agent-trace", type=Path, help="WeVisCut tool output sidecar for an events file")
+        sub.add_argument("--field-map", type=Path, help="JSON field mappings for a custom trace format")
         sub.add_argument("-o", "--output", type=Path, required=name == "render")
         if name == "render":
             sub.add_argument("--tool-guide", type=Path, help="JSON mapping tool names to implementation notes")
     args = parser.parse_args(argv)
     try:
-        runs = load_runs(args.inputs, args.agent_trace)
+        runs = load_runs(args.inputs, args.agent_trace, args.field_map)
         protected = {
             file.resolve()
             for path in args.inputs
@@ -60,6 +62,8 @@ def main(argv=None):
         }
         if args.agent_trace:
             protected.add(args.agent_trace.resolve())
+        if args.field_map:
+            protected.add(args.field_map.resolve())
         if args.command == "render":
             tools = load_tool_guide(args.tool_guide) if args.tool_guide else {}
             if args.tool_guide:
