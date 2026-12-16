@@ -142,6 +142,7 @@ def main(folder):
         title="位置控制 · 合成示例",
         lead="绿色光点向白线移动。比较三组的步长和最终位置。所有数据均为演示。",
         arms=[],
+        actionLabels=[],
         images={"initial": frame(40)},
     )
     for i, (name, start, finish) in enumerate(
@@ -153,6 +154,10 @@ def main(folder):
             encoding="utf-8",
         )
         bundle["arms"].append(arm)
+        labels = {"2": "读取位置数据", "3": "测试初始步长", "5": "验证调整后的步长"}
+        if i == 0:
+            labels["6"] = "检查可选日志"
+        bundle["actionLabels"].append(labels)
         for amount in (start, finish):
             bundle["images"][str(40 + amount)] = frame(40 + amount)
     (folder / "bundle.json").write_text(

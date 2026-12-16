@@ -52,6 +52,17 @@ class ReviewTest(unittest.TestCase):
         self.assertIn("function wireThread", page)
         self.assertIn("function resizeColumns", page)
 
+    def test_action_labels(self):
+        runs = load_runs(self.paths[:1])
+        labels = json.loads(self.bundle.read_text())["actionLabels"][0]
+        report = payload(render_review(runs, {"actionLabels": [labels]}))
+        self.assertFalse(report["review"]["rich"])
+        self.assertEqual(report["runs"][0]["steps"][1]["actionLabel"], "读取位置数据")
+        self.assertNotIn("actionLabel", runs[0]["steps"][1])
+        for bad in [{}, {**labels, "1": "说明"}, {**labels, "2": " "}, {**labels, "2": "x"*13}]:
+            with self.assertRaisesRegex(ValueError, "actionLabels"):
+                render_review(runs, {"actionLabels": [bad]})
+
     def test_bad_references(self):
         runs = load_runs(self.paths)
         for key, value in [("step", 1), ("photos", {"1": "missing"})]:

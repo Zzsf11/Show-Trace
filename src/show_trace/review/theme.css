@@ -2454,3 +2454,105 @@ aside b,
 h1 {
   overflow-wrap: anywhere;
 }
+
+.heightBar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+}
+.heightBar[hidden] { display: none !important; }
+.heightBar .heightGrip {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  height: 34px;
+}
+.heightBar .heightGrip::after { width: min(76px, 80%); height: 6px; }
+.heightBar .heightGrip:hover, .heightBar .heightGrip:active {
+  background-color: #152521;
+  border-radius: 6px;
+}
+.heightBar button.sizeAction {
+  background: #1c1d22;
+  color: #c8cbd6;
+  border: 0;
+  border-radius: 6px;
+  padding: 0 8px;
+  font: 12px/30px system-ui;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.heightBar button.sizeAction:hover { color: var(--mint); background: #20322e; }
+.heightBar button.sizeAction:disabled { opacity: .45; cursor: default; }
+
+/* Separate commands, observations and source from the surrounding prose. */
+#main .sizedBlock, #stream .sizedBlock, #main pre.code {
+  border: 1px solid #303239;
+  border-radius: 10px;
+  background: #131418;
+  overflow: clip;
+}
+#main .sizedBlock:has(> .cmd), #main pre.code {
+  background: #101722;
+  border-color: #27374f;
+}
+#main .sizedBlock:has(> .cmd)::before {
+  content: "终端命令";
+  display: block;
+  padding: 6px 14px;
+  color: #a5bce1;
+  background: #172132;
+  font: 12px/18px system-ui;
+}
+#main .sizedBlock > pre, #stream .sizedBlock > pre {
+  width: 100%;
+  padding: 11px 14px;
+  margin: 0;
+  background: transparent;
+  border: none;
+}
+#main .sizedBlock + .sizedBlock, #main .disclosure[open] > .sizedBlock { margin-top: 6px; }
+#main .heightBar, #stream .heightBar {
+  border-top: 1px solid #ffffff12;
+  padding: 3px 6px;
+  margin: 0;
+}
+#main .heightGrip { background-image: none; }
+#main .heightGrip::after { box-shadow: none; }
+#main .thread .observation:has(.resultToggle[aria-expanded=true]) {
+  display: block;
+  background: #131418;
+  border: 1px solid #303239;
+  border-radius: 10px;
+  overflow: clip;
+}
+#main .thread .observation .resultToggle[aria-expanded=true] {
+  width: 100%;
+  background: #1b1e22;
+  color: #bbccca;
+  padding: 5px 14px;
+  border-radius: 0;
+  border-bottom: 1px solid #ffffff0d;
+}
+#main .observation .sizedBlock { border: none; border-radius: 0; }
+#main .observation .dim { display: block; padding: 10px 14px; }
+#main .step img, #main .fileImage, #main .screen {
+  border: 1px solid #393c44;
+  border-radius: 8px;
+  background: #0c0d10;
+  object-fit: contain;
+}
+#main .step img { margin: 12px auto; max-width: calc(100% - 24px); max-height: 240px; }
+#main .grid .step img { max-height: 170px; }
+
+.stephead .actionLabel {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #172924;
+  color: #a2e1c9;
+  font: 500 12px/18px system-ui;
+  overflow-wrap: anywhere;
+}
+.stephead:has(.actionLabel) { flex-wrap: wrap; row-gap: 4px; }

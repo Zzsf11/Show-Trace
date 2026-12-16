@@ -43,7 +43,9 @@ const measureBlocks = new ResizeObserver((entries) => {
   for (const { target: p } of entries) {
     if (!p.clientHeight) continue;
     const box = p.parentElement;
-    box.lastElementChild.hidden =
+    const bar = box.lastElementChild;
+    bar.querySelector(".sizeAction").disabled = p.scrollHeight <= p.clientHeight + 1;
+    bar.hidden =
       !p.style.height && p.scrollHeight <= p.clientHeight + 1;
   }
 });
@@ -59,6 +61,9 @@ function sizeBlock(p) {
     p.style.height = "";
     p.style.maxHeight = "";
     if (key) blockHeights.delete(key);
+    if (bar.getBoundingClientRect().top < 130) {
+      p.scrollIntoView({ block: "center", behavior: "instant" });
+    }
   }
   function apply(height) {
     p.style.maxHeight = "none";
@@ -75,8 +80,22 @@ function sizeBlock(p) {
     },
     reset,
   );
-  handle.hidden = true;
-  box.append(handle);
+  const bar = e("div", "heightBar");
+  bar.hidden = true;
+  const enlarge = e("button", "sizeAction");
+  const restore = e("button", "sizeAction");
+  enlarge.type = restore.type = "button";
+  enlarge.textContent = "放大";
+  restore.textContent = "复位";
+  enlarge.title = "调高到窗口的 75%，再次点击继续调高";
+  restore.title = "恢复默认高度";
+  enlarge.onclick = () => {
+    apply(Math.min(p.scrollHeight, Math.max(p.offsetHeight + 160, innerHeight * 0.75)));
+    p.scrollIntoView({ block: "nearest" });
+  };
+  restore.onclick = reset;
+  bar.append(handle, enlarge, restore);
+  box.append(bar);
   if (key && blockHeights.has(key)) apply(parseFloat(blockHeights.get(key)));
   measureBlocks.observe(p);
 }

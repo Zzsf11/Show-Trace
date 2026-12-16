@@ -142,6 +142,23 @@ def render_review(runs, bundle=None):
     if rich and not isinstance(bundle, dict):
         raise ValueError("review bundle must be a JSON object")
     bundle = bundle or {}
+    if set(bundle) == {"actionLabels"}:
+        rich = False
+    if "actionLabels" in bundle:
+        groups = bundle["actionLabels"]
+        if not isinstance(groups, list) or len(groups) != len(runs):
+            raise ValueError("expected one actionLabels object per run")
+        for run, labels in zip(runs, groups):
+            actions = {
+                str(i): step for i, step in enumerate(run["steps"], 1)
+                if step["item"].get("command")
+            }
+            if not isinstance(labels, dict) or labels.keys() != actions.keys():
+                raise ValueError("actionLabels must cover exactly the displayed actions")
+            for number, label in labels.items():
+                if not isinstance(label, str) or not 1 <= len(label.strip()) <= 12:
+                    raise ValueError("actionLabels must contain 1–12 characters")
+                actions[number]["actionLabel"] = label.strip()
     images = bundle.get("images", {})
     try:
         arms = (

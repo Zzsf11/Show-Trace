@@ -435,7 +435,7 @@ function render() {
   if ([1, 3, 5].includes(tab) && filter !== 4) {
     const q = e("input", "end");
     q.type = "search";
-    q.placeholder = tab === 3 ? "搜索功能或代码" : "搜索命令、说明和输出";
+    q.placeholder = tab === 3 ? "搜索功能或代码" : "搜索标签、命令和输出";
     q.value = query;
     q.oninput = () => {
       query = q.value.toLowerCase();
@@ -598,6 +598,7 @@ function paint() {
           return;
         if (
           query &&
+          !s.actionLabel?.toLowerCase().includes(query) &&
           !JSON.stringify(item.type ? item : s)
             .toLowerCase()
             .includes(query)
@@ -896,6 +897,7 @@ function record(i, j, t) {
     e("span", "", "#" + String(j + 1).padStart(2, "0")),
     e("b", "", label),
   );
+  if (s.actionLabel) head.append(e("span", "actionLabel", s.actionLabel));
   if (tab === 1) {
     head.prepend(head.querySelector("b"));
     if (it.type === "agent_message")
@@ -1027,4 +1029,63 @@ function record(i, j, t) {
   }
   return r;
 }
-render();
+// Keep each report's reading position private to this browser tab.
+const readingKey = "show-trace:v1:" + location.pathname;
+const signature = JSON.stringify(runs.map(r => [r.title, r.steps.length]));
+const panes = () => [...document.querySelectorAll("pre,.tree,.filePane,#notes,.switch,nav")];
+const steps = () => [...document.querySelectorAll(".thread .step")];
+const layoutNode = document.querySelector(".layout");
+function saveReading() {
+  try {
+    const offsets = [];
+    panes().forEach((el,i) => {
+      if (el.scrollTop || el.scrollLeft) offsets.push([i,el.scrollTop,el.scrollLeft]);
+    });
+    const rows = steps();
+    const anchor = rows.find(el => el.getBoundingClientRect().bottom > innerHeight * .4);
+    sessionStorage.setItem(readingKey, JSON.stringify({
+      signature, tab, who, query, sel, frames, filter, sourceView, activity,
+      compare, reader, errors, feedChoice, offsets, x:scrollX, y:scrollY,
+      anchor: anchor && [anchor.id,anchor.getBoundingClientRect().top],
+      folded:[...foldedSteps], details:[...detailState], heights:[...blockHeights],
+      current:rows.map(el => el.classList.contains("folded")),
+      opened:[...document.querySelectorAll("details")].map(el => el.open),
+      notes:!document.body.classList.contains("closed"), scores:!$("scores")?.hidden,
+      tracks:$("main").style.getPropertyValue("--tracks"),
+      width:layoutNode.style.getPropertyValue("--notesWidth"),
+      file:document.querySelector(".selectedFile")?.title
+    }));
+  } catch { /* Storage may be disabled for local files. */ }
+}
+function resumeReading() {
+  let s;
+  try { s = JSON.parse(sessionStorage.getItem(readingKey)); } catch {}
+  if (!s || s.signature !== signature) return render();
+  history.scrollRestoration = "manual";
+  ({tab,who,query,sel,frames,filter,sourceView,activity,compare,reader,errors} = s);
+  Object.assign(feedChoice,s.feedChoice);
+  for (const [k,v] of s.folded) foldedSteps.set(k,v);
+  for (const [k,v] of s.details) detailState.set(k,v);
+  for (const [k,v] of s.heights) blockHeights.set(k,v);
+  note(s.notes);
+  if (s.scores && $("scores")?.hidden) $("summaryBtn")?.click();
+  layoutNode.style.setProperty("--notesWidth",s.width);
+  $("main").style.setProperty("--tracks",s.tracks);
+  render();
+  if (s.file) [...document.querySelectorAll(".fileEntry")].find(b => b.title === s.file)?.click();
+  steps().forEach((el,i) => {
+    if (el.classList.contains("folded") !== s.current[i]) el.setOpen(!s.current[i],true);
+  });
+  document.querySelectorAll("details").forEach((el,i) => el.open = s.opened[i]);
+  const nodes = panes();
+  function position() {
+    for (const [i,y,x] of s.offsets) nodes[i]?.scrollTo(x,y);
+    const row = s.anchor && $(s.anchor[0]);
+    window.scrollTo(s.x,row?.offsetHeight ? scrollY + row.getBoundingClientRect().top - s.anchor[1] : s.y);
+  }
+  // ResizeObserver reveals the handles after the first layout pass.
+  position();
+  requestAnimationFrame(() => requestAnimationFrame(position));
+}
+resumeReading();
+window.addEventListener("pagehide",saveReading);
