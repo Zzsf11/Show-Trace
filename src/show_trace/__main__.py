@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import sys
 
+from .reviewer import render_review
 from .traces import load_runs, load_tool_guide
 
 
@@ -39,13 +40,16 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     for name, help_text in (
         ("render", "Generate a self-contained HTML viewer"),
+        ("review", "Generate a threaded, resizable review of one to three runs"),
         ("scan", "Emit rule findings and evidence references as JSON"),
     ):
         sub = commands.add_parser(name, help=help_text)
         sub.add_argument("inputs", nargs="+", type=Path, metavar="TRACE")
         sub.add_argument("--agent-trace", type=Path, help="WeVisCut tool output sidecar for an events file")
         sub.add_argument("--field-map", type=Path, help="JSON field mappings for a custom trace format")
-        sub.add_argument("-o", "--output", type=Path, required=name == "render")
+        sub.add_argument("-o", "--output", type=Path, required=name != "scan")
+        if name == "review":
+            sub.add_argument("--bundle", type=Path, help="Optional trial, code and annotation JSON")
         if name == "render":
             sub.add_argument("--tool-guide", type=Path, help="JSON mapping tool names to implementation notes")
     args = parser.parse_args(argv)
@@ -64,7 +68,15 @@ def main(argv=None):
             protected.add(args.agent_trace.resolve())
         if args.field_map:
             protected.add(args.field_map.resolve())
-        if args.command == "render":
+        if args.command == "review":
+            bundle = None
+            if args.bundle:
+                protected.add(args.bundle.resolve())
+                bundle = json.loads(args.bundle.read_text(encoding="utf-8"))
+                if not isinstance(bundle, dict):
+                    raise ValueError("review bundle must be a JSON object")
+            write_output(args.output, render_review(runs, bundle), protected)
+        elif args.command == "render":
             tools = load_tool_guide(args.tool_guide) if args.tool_guide else {}
             if args.tool_guide:
                 protected.add(args.tool_guide.resolve())

@@ -4,15 +4,36 @@ Show Trace turns saved agent trajectories into interactive HTML reports. Compare
 
 ## Quick start
 
-Download the [wheel](packages/show_trace-0.2.0-py3-none-any.whl) or install from the repository root with `python -m pip install .`.
+Download the [wheel](packages/show_trace-0.3.0-py3-none-any.whl) or install from the repository root with `python -m pip install .`.
 
 ```sh
-python -m pip install ./packages/show_trace-0.2.0-py3-none-any.whl
+python -m pip install ./packages/show_trace-0.3.0-py3-none-any.whl
 show-trace render examples/messages.json -o report.html
 show-trace scan examples/messages.json -o findings.json
 ```
 
 Open `report.html` in a browser and choose a second run under **Compare run**. Under **Findings**, click a result to open its execution step. **Raw Events** includes the complete input for that run. The HTML embeds the selected trace data, so recipients of the report can inspect it offline.
+
+## Threaded review
+
+Use **review** for a dark, Chinese-language timeline of one to three runs. Follow each recorded action to its result. Collapse a branch, drag to resize a long output, or jump from a finding to its context. The existing English **render** viewer and **scan** command remain available.
+
+```sh
+show-trace review examples/messages.json -o review.html
+```
+
+[中文使用说明、交互清单与完整示例](docs/review.zh-CN.md) · [Trial comparison preview](docs/comparison.png)
+
+![Threaded review using synthetic traces](docs/timeline.png)
+
+For version diffs, annotated source, a file tree and synchronized trial selection, supply a review bundle with code snapshots, frames and notes. Generate a synthetic example from the repository root in a fresh output directory.
+
+```sh
+python examples/make_review.py dist/example
+show-trace review dist/example/run-0.jsonl dist/example/run-1.jsonl dist/example/run-2.jsonl --bundle dist/example/bundle.json -o comparison.html
+```
+
+The report embeds raw events and supplied artifacts. Redact sensitive content before sharing. Collapsed sections are still present in the HTML.
 
 ## Supported inputs
 
