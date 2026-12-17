@@ -985,6 +985,7 @@ function record(i, j, t) {
         output.dataset.preview = preview.slice(0, 88) + " …";
       }
       output.append(raw || e("span", "dim", "无输出"));
+      if (s.reviewFrames) r.append(reviewOverlay(s.reviewFrames));
       r.append(output);
       return r;
     }

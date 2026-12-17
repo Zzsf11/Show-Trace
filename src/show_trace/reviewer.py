@@ -3,6 +3,7 @@
 import ast
 import difflib
 import html
+import math
 from importlib.resources import files
 import json
 import re
@@ -132,6 +133,36 @@ def _versions(arm, run, images):
         previous = lines
 
 
+def _attach_frames(run, group, images):
+    """Attach post-run annotations only to displayed actions, never raw events."""
+    if not isinstance(group, dict) or not isinstance(images, dict):
+        raise ValueError("expected frame and image mappings")
+    actions = {str(i): step for i, step in enumerate(run["steps"], 1)
+               if step["item"].get("command")}
+    for number, frames in group.items():
+        if number not in actions or not isinstance(frames, list) or not frames:
+            raise ValueError("reviewFrames must reference displayed actions")
+        for frame in frames:
+            if (not isinstance(frame, dict)
+                    or not isinstance(frame.get("image"), str)
+                    or not isinstance(images.get(frame["image"]), str)
+                    or not isinstance(frame.get("note", ""), str)
+                    or not isinstance(frame.get("layers"), list) or not frame["layers"]):
+                raise ValueError("invalid review frame or missing image")
+            for layer in frame["layers"]:
+                if (not isinstance(layer, dict)
+                        or layer.get("source") not in ("log", "replay", "interpretation")
+                        or not isinstance(layer.get("label"), str) or not layer["label"].strip()
+                        or not isinstance(layer.get("marks"), list)):
+                    raise ValueError("expected labeled marks with a known source")
+                for mark in layer["marks"]:
+                    if (not isinstance(mark, list) or len(mark) not in (2, 4)
+                            or any(type(v) not in (int, float) or not math.isfinite(v)
+                                   or v < 0 for v in mark) or 0 in mark[2:]):
+                        raise ValueError("expected a pixel point or rectangle")
+        actions[number]["reviewFrames"] = frames
+
+
 def render_review(runs, bundle=None):
     if not 1 <= len(runs) <= 3:
         raise ValueError(
@@ -142,7 +173,7 @@ def render_review(runs, bundle=None):
     if rich and not isinstance(bundle, dict):
         raise ValueError("review bundle must be a JSON object")
     bundle = bundle or {}
-    if set(bundle) == {"actionLabels"}:
+    if bundle and set(bundle) <= {"actionLabels", "reviewFrames", "images"}:
         rich = False
     if "actionLabels" in bundle:
         groups = bundle["actionLabels"]
@@ -160,6 +191,12 @@ def render_review(runs, bundle=None):
                     raise ValueError("actionLabels must contain 1–12 characters")
                 actions[number]["actionLabel"] = label.strip()
     images = bundle.get("images", {})
+    if "reviewFrames" in bundle:
+        groups = bundle["reviewFrames"]
+        if not isinstance(groups, list) or len(groups) != len(runs):
+            raise ValueError("expected one reviewFrames object per run")
+        for run, group in zip(runs, groups):
+            _attach_frames(run, group, images)
     try:
         arms = (
             bundle["arms"]
@@ -194,8 +231,8 @@ def render_review(runs, bundle=None):
         "EXTRA": encode(arms),
         "IMAGES": encode(images),
         "SCRIPT": ";\n".join(
-            read(f + ".js") for f in ("guide", "resize", "files", "add")
+            read(f + ".js") for f in ("guide", "resize", "files", "annotations", "add")
         ),
-        "CSS": read("theme.css"),
+        "CSS": read("theme.css") + "\n" + read("annotations.css"),
     }
     return re.sub(r"@([A-Z]+)@", lambda m: values[m[1]], read("view.tpl"))

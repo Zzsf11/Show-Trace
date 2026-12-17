@@ -4,10 +4,10 @@ Show Trace turns saved agent trajectories into interactive HTML reports. Compare
 
 ## Quick start
 
-Download the [wheel](packages/show_trace-0.3.1-py3-none-any.whl) or install from the repository root with `python -m pip install .`.
+Download the [wheel](packages/show_trace-0.3.2-py3-none-any.whl) or install from the repository root with `python -m pip install .`.
 
 ```sh
-python -m pip install ./packages/show_trace-0.3.1-py3-none-any.whl
+python -m pip install ./packages/show_trace-0.3.2-py3-none-any.whl
 show-trace render examples/messages.json -o report.html
 show-trace scan examples/messages.json -o findings.json
 ```
@@ -16,7 +16,7 @@ Open `report.html` in a browser and choose a second run under **Compare run**. U
 
 ## Threaded review
 
-Version 0.3.1 restores your reading position on refresh in the same tab. It adds framed commands and results, one-click output resizing, and [searchable action labels](docs/review.zh-CN.md#动作短标签).
+Version 0.3.2 separates post-run annotations from recorded events with dashed borders and source labels. See the [overlay guide](docs/review.zh-CN.md#审阅补充). The viewer restores your reading position on refresh in the same tab. It adds framed commands and results, one-click output resizing, and [searchable action labels](docs/review.zh-CN.md#动作短标签).
 
 Use **review** for a dark, Chinese-language timeline of one to three runs. Follow each recorded action to its result. Collapse a branch, drag to resize a long output, or jump from a finding to its context. The existing English **render** viewer and **scan** command remain available.
 

@@ -143,6 +143,7 @@ def main(folder):
         lead="绿色光点向白线移动。比较三组的步长和最终位置。所有数据均为演示。",
         arms=[],
         actionLabels=[],
+        reviewFrames=[],
         images={"initial": frame(40)},
     )
     for i, (name, start, finish) in enumerate(
@@ -154,6 +155,13 @@ def main(folder):
             encoding="utf-8",
         )
         bundle["arms"].append(arm)
+        bundle["reviewFrames"].append({
+            "3": [dict(image=str(40 + start), layers=[
+                dict(label="合成光点", source="replay",
+                     marks=[[33 + start, 41, 14, 14]]),
+                dict(label="目标", source="interpretation", marks=[[125, 48]]),
+            ])]
+        })
         labels = {"2": "读取位置数据", "3": "测试初始步长", "5": "验证调整后的步长"}
         if i == 0:
             labels["6"] = "检查可选日志"

@@ -9,7 +9,7 @@
 在仓库根目录安装 Python 3.10+ 版本的工具。生成报告不需要联网或调用模型。
 
 ```sh
-python -m pip install ./packages/show_trace-0.3.1-py3-none-any.whl
+python -m pip install ./packages/show_trace-0.3.2-py3-none-any.whl
 show-trace review examples/messages.json -o review.html
 ```
 
@@ -73,3 +73,32 @@ show-trace review dist/example/run-0.jsonl dist/example/run-1.jsonl dist/example
 | `rows`、`photos` | 每行依次为秒数、观测帧、生效帧、操作、参数对象、是否接受、采样得分、备注、延迟毫秒。照片用从 1 开始的行号映射到图像名称，每次至少一张。 |
 | `src`、`explain` | 完整 Python 文本。批注包含 `change`、2–5 个节点的 `flow` 和 `blocks`。每段为 [起始行号, 功能名, 说明]，第一段从第 1 行开始。工具生成差异并比较 Python 语法树，语法树相同不保证运行结果相同。 |
 | `files`、`inputs` | 可选的归档相对路径到 {size, text?, img?, partial?} 的映射，以及预置输入名到 SHA-256 的映射。交稿与试玩源码由 `src` 提供，按 `final/solution.py` 和 `trial-N/source/solution.py` 展示。 |
+
+## 审阅补充
+
+紫色虚线框内的图示和脚本解读由审阅者事后添加。带「注」的短标签也属于审阅内容。默认由 GPT-6.2 Sol（medium）分析轨迹并准备标注。程序读取标注、检查引用并绘图。生成和打开 HTML 都不调用模型。示例使用合成数据。
+
+在 `bundle.json` 的 `reviewFrames` 中按输入顺序为每组提供一个对象。键是开发轨迹中显示的动作编号。下面的例子给单组第 3 步添加一张图。`images` 中需有同名的 Base64 编码 PNG 或 JPEG 图片。
+
+```json
+{
+  "reviewFrames": [{
+    "3": [{
+      "image": "0015.jpg",
+      "layers": [
+        {"label": "返回位置", "source": "log", "marks": [[80, 42]]},
+        {"label": "颜色区域", "source": "replay", "marks": [[72, 38, 16, 8]]}
+      ],
+      "note": "色块中心接近返回位置。"
+    }]
+  }]
+}
+```
+
+坐标以原图左上角为起点，单位为像素。点用 `[x,y]`，框用 `[左,上,宽,高]`。每层单独注明来源。
+
+- `log` 直接取自日志。
+- `replay` 用脚本复算。
+- `interpretation` 表示审阅者的推断。
+
+点击「隐藏标记」核对底图，也可以放大或切换同一步的多张图。原始事件保持不变。

@@ -52,6 +52,28 @@ class ReviewTest(unittest.TestCase):
         self.assertIn("function wireThread", page)
         self.assertIn("function resizeColumns", page)
 
+    def test_review_layers(self):
+        runs = load_runs(self.paths)
+        sample = json.loads(self.bundle.read_text())
+        bundle = {k: sample[k] for k in ("reviewFrames", "images")}
+        page = payload(render_review(runs, bundle))
+        self.assertFalse(page["review"]["rich"])
+        self.assertEqual(page["runs"][0]["steps"][2]["reviewFrames"],
+                         bundle["reviewFrames"][0]["3"])
+        self.assertNotIn("reviewFrames", runs[0]["steps"][2])
+        frame = bundle["reviewFrames"][0]["3"][0]
+        for key, value in (("image", "missing"), ("layers", [])):
+            bundle["reviewFrames"][0]["3"] = [{**frame, key: value}]
+            with self.assertRaises(ValueError):
+                render_review(runs, bundle)
+        bundle["reviewFrames"][0]["3"] = [frame]
+        for key, value in (("source", "unknown"), ("marks", [[1, 2, -1, 5]])):
+            with self.assertRaises(ValueError):
+                render_review(runs, bundle | {"reviewFrames": [
+                    {"3": [dict(frame, layers=[dict(frame["layers"][0], **{key: value})])]},
+                    {}, {},
+                ]})
+
     def test_action_labels(self):
         runs = load_runs(self.paths[:1])
         labels = json.loads(self.bundle.read_text())["actionLabels"][0]
